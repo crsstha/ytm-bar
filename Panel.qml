@@ -234,7 +234,9 @@ Panel {
 
   function open() {
     blurCheck.running = true
-    if (root.tab === "now" && !root.song && root.pages.length === 0) root.setTab("search")
+    // With a song loaded, always reopen on Playing; otherwise where we left off.
+    if (root.song) root.setTab("now")
+    else if (root.tab === "now" && root.pages.length === 0) root.setTab("search")
     root.controller.show()
     root.refreshPlayer()
     Qt.callLater(root.preload)
