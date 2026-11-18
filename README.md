@@ -165,6 +165,11 @@ ytm-bar song | queue | stats | signin | logout  # ytm-bar --help for all
 - Fonts: [Geist](https://github.com/vercel/geist-font), under the SIL Open Font
   License (`fonts/OFL.txt`).
 - Tests: `python3 tests/test_cli.py`.
+- Code: `BarWidget.qml` is the pill; `Panel.qml` holds the popup's state and
+  talks to the service. The popup itself is in `views/` (one file per tab,
+  with `now/` and `settings/` split into parts), built from `components/`
+  (buttons, rows, art, the `Theme` singleton). Icon paths and small helpers
+  are in `js/`.
 - Built by crsstha with [Claude](https://claude.ai) (Anthropic) as co-author.
 
 ## Remove
