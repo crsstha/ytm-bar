@@ -140,7 +140,8 @@ Panel {
   readonly property string label: buildLabel()
   // The pill draws a wave instead of the play/pause icon while a song is loaded.
   readonly property bool showWave: status === "ok" && song !== null
-  readonly property string waveTitle: song ? truncate(song.title) : ""
+  // The pill's title, whole: BarWidget scrolls it when it's wider than maxTitleLength.
+  readonly property string waveTitle: song ? song.title : ""
   readonly property bool dimmed: status !== "ok" || !playing
   readonly property string tooltip: status === "offline" ? "Start the YouTube Music player" : (song ? song.title + " — " + song.artist : "")
 

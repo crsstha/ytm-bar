@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Commons
 import qs.Ui
+import QtQuick.Effects
 
 BarWidget {
   id: root
@@ -139,15 +140,100 @@ BarWidget {
         }
       }
 
-      Text {
-        id: waveTitle
+      // The title, up to maxTitleLength characters wide. A longer one loops
+      // round while playing (2 s at its start each lap) and rests at its start
+      // when paused; both edges fade out.
+      Item {
+        id: marquee
+        readonly property real maxWidth: widest.advanceWidth
+        readonly property bool overflows: waveTitle.implicitWidth > maxWidth
+        readonly property real gap: spaces.advanceWidth
+        readonly property real lap: waveTitle.implicitWidth + gap
+        readonly property real fade: Style.spaceReal(10)
         anchors.verticalCenter: parent.verticalCenter
-        textFormat: Text.PlainText
-        text: panelLoader.item ? panelLoader.item.waveTitle : ""
-        color: button.foreground
-        font.family: button.fontFamily
-        font.pixelSize: button.fontSize
-        renderType: Text.NativeRendering
+        width: overflows ? maxWidth : waveTitle.implicitWidth
+        height: waveTitle.implicitHeight
+        clip: true
+
+        TextMetrics {
+          id: widest
+          font: waveTitle.font
+          text: "M".repeat(panelLoader.item ? panelLoader.item.maxTitleLength : 30)
+        }
+        TextMetrics {
+          id: spaces
+          font: waveTitle.font
+          text: "   "
+        }
+
+        Row {
+          id: scroller
+          spacing: marquee.gap
+
+          Text {
+            id: waveTitle
+            textFormat: Text.PlainText
+            text: panelLoader.item ? panelLoader.item.waveTitle : ""
+            color: button.foreground
+            font.family: button.fontFamily
+            font.pixelSize: button.fontSize
+            renderType: Text.NativeRendering
+          }
+          // The copy that follows it round.
+          Text {
+            visible: marquee.overflows
+            textFormat: Text.PlainText
+            text: waveTitle.text
+            color: waveTitle.color
+            font: waveTitle.font
+            renderType: Text.NativeRendering
+          }
+        }
+
+        readonly property bool running: overflows && root.playing && root.visible
+        onRunningChanged: if (!running) scroller.x = 0
+        onLapChanged: { scroller.x = 0; if (scroll.running) scroll.restart() }
+
+        SequentialAnimation {
+          id: scroll
+          running: marquee.running
+          loops: Animation.Infinite
+          PauseAnimation { duration: 2000 }
+          NumberAnimation {
+            target: scroller
+            property: "x"
+            from: 0
+            to: -marquee.lap
+            duration: marquee.lap / 30 * 1000
+          }
+        }
+
+        // Soft edges: the left one only once the title has moved off its start.
+        layer.enabled: overflows
+        layer.effect: MultiEffect {
+          maskEnabled: true
+          maskSource: edgeMask
+          maskThresholdMin: 0
+          maskSpreadAtMin: 1
+        }
+      }
+    }
+    Item {
+      id: edgeMask
+      visible: false
+      layer.enabled: true
+      width: marquee.width
+      height: marquee.height
+
+      Rectangle {
+        anchors.fill: parent
+        gradient: Gradient {
+          orientation: Gradient.Horizontal
+          GradientStop { position: 0; color: scroller.x < 0 ? "transparent" : "white" }
+          GradientStop { position: marquee.fade / Math.max(1, edgeMask.width); color: "white" }
+          GradientStop { position: 1 - marquee.fade / Math.max(1, edgeMask.width); color: "white" }
+          GradientStop { position: 1; color: "transparent" }
+        }
       }
     }
     // Dimmed unless something is playing (paused, or the player is stopped).
