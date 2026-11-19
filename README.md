@@ -107,7 +107,13 @@ Music.
   to one of your playlists, or to a new one; **Saved → New playlist** makes an
   empty one. New playlists are private. On someone else's playlist (say, from
   For you), **Save** adds it to Saved.
-- **⚙ Settings** — sleep timer, equalizer, volume boost, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
+- **⚙ Settings** — sleep timer, equalizer, volume boost, **Compact view**, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
+
+**Compact view** (Settings) turns the popup into a one-row mini player: cover,
+title, previous / play / next and like, over a short waveform seek bar
+(`ytm-bar view compact|large`). ⤢
+brings back the full card, and `omarchy-shell crsstha.ytmusic show search`
+(or any tab) opens it for that time. With nothing playing it's the full card.
 
 Media keys work too. When another app plays sound — a video, a call — the
 music pauses, and carries on once it stops (Settings → **Pause for other

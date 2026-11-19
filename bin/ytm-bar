@@ -24,6 +24,8 @@ browsing and radio, mpv + yt-dlp for the audio.
   ytm-bar volume PERCENT  Set the volume (0-100, or 0-150 with boost).
   ytm-bar mute | boost    Toggle mute / volume boost (up to 150%).
   ytm-bar autopause       Toggle pausing while other apps play sound.
+  ytm-bar view compact|large
+                          The popup's size: a mini player, or the full card.
   ytm-bar eq PRESET       flat, bass, vocal, treble, loudness or night.
   ytm-bar sleep MINUTES|end|off
                           Pause after MINUTES of playing, or when this song ends.
@@ -198,6 +200,7 @@ USAGE = {
     "playall": "Usage: ytm-bar playall album|artist|playlist ID [INDEX]",
     "sleep": "Usage: ytm-bar sleep MINUTES|end|off",
     "eq": "Usage: ytm-bar eq flat|bass|vocal|treble|loudness|night",
+    "view": "Usage: ytm-bar view compact|large",
     "remove": "Usage: ytm-bar remove INDEX",
     "playnext": "Usage: ytm-bar playnext INDEX",
     "move": "Usage: ytm-bar move FROM TO",
@@ -222,6 +225,7 @@ EQ_PRESETS = {
     "loudness": (5, 2, 0, 2, 5),
     "night": (-1, 0, 2, 1, -1),
 }
+VIEWS = ("large", "compact")  # the popup's size (Settings → View size)
 LYRICS_KEEP = 50  # songs whose lyrics stay in memory
 BOOST_MAX = 150  # volume % allowed with boost on
 # Auto-pause: another app's sound pauses the music, which carries on after it.
@@ -735,6 +739,7 @@ class Player:
         self.muted = False
         # Auto-pause: on by default; whether it paused the music, and timers.
         self.auto_pause = True
+        self.view = "large"
         self.paused_for_other = False
         self._other_since = None
         self._quiet_since = None
@@ -765,6 +770,7 @@ class Player:
             self.eq = saved.get("eq") if saved.get("eq") in EQ_PRESETS else self.eq
             self.boost = bool(saved.get("boost", False))
             self.auto_pause = bool(saved.get("autoPause", True))
+            self.view = saved.get("view") if saved.get("view") in VIEWS else self.view
             self.recent_searches = [q for q in saved.get("recent", []) if isinstance(q, str)][:RECENT_LIMIT]
         except (OSError, ValueError, AttributeError):
             pass
@@ -777,7 +783,8 @@ class Player:
     def save(self):
         try:
             write_private(STATE_FILE, json.dumps({"volume": self.volume, "eq": self.eq, "boost": self.boost,
-                                                  "autoPause": self.auto_pause, "recent": self.recent_searches}))
+                                                  "autoPause": self.auto_pause, "view": self.view,
+                                                  "recent": self.recent_searches}))
         except OSError:
             pass
 
@@ -985,6 +992,7 @@ class Player:
             "maxVolume": self.max_volume,
             "boost": self.boost,
             "autoPause": self.auto_pause,
+            "view": self.view,
             "pausedForOther": self.paused_for_other,
             "eq": self.eq,
             "sleep": dict(sleep) if sleep else None,
@@ -1563,6 +1571,13 @@ class Player:
             mpv.set("af", eq_filter(name))
         self.save()
 
+    def view_(self, args):
+        name = args[0].lower() if args else ""
+        if name not in VIEWS:
+            raise ApiError("failed", USAGE["view"])
+        self.view = name
+        self.save()
+
     def sleep_(self, args):
         value = args[0].lower() if args else ""
         if value == "off":
@@ -2113,6 +2128,8 @@ def run(command, args):
         raise ApiError("failed", USAGE["sleep"])
     elif command == "eq" and not (args and args[0].lower() in EQ_PRESETS):
         raise ApiError("failed", USAGE["eq"])
+    elif command == "view" and not (args and args[0].lower() in VIEWS):
+        raise ApiError("failed", USAGE["view"])
     elif command == "search":
         filter_name = "all"
         if "--filter" in args:

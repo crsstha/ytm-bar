@@ -74,6 +74,13 @@ Panel {
 
   // "now", "search", "library", "home" or "settings".
   property string tab: "now"
+  // The mini player in place of the full card (Settings → Compact view).
+  // Decided when the popup opens, so changing the setting doesn't resize the
+  // open card; a tab shortcut, ⤢ or the song going away bring the full card.
+  property bool compact: false
+  onSongChanged: if (!song) compact = false
+  // The service's settings (view size among them), read once it's reachable.
+  onStatusChanged: if (status !== "offline") refreshPlayer()
   // Open album/artist/playlist pages, newest last; Back pops one.
   property var pages: []
   readonly property var page: pages.length > 0 ? pages[pages.length - 1] : null
@@ -187,6 +194,7 @@ Panel {
     // With a song loaded, always reopen on Playing; otherwise where we left off.
     if (root.song) root.setTab("now")
     else if (root.tab === "now" && root.pages.length === 0) root.setTab("search")
+    root.compact = root.player.view === "compact" && root.status === "ok" && root.song !== null
     root.controller.show()
     root.refreshPlayer()
     Qt.callLater(root.preload)
@@ -200,6 +208,7 @@ Panel {
   }
   function openFromHotkey() {
     root.open()
+    root.compact = false
     root.setTab("search")
   }
   function close() {
@@ -209,6 +218,17 @@ Panel {
   function toggle() {
     if (root.status === "offline" && !root.opened) { root.startApp(); return }
     root.opened ? root.close() : root.open()
+  }
+
+  // ⤢ on the mini player: the full card, now and from then on.
+  function expand() {
+    root.compact = false
+    if (root.player.view === "compact") root.setView("large")
+    tabFade.restart()
+  }
+  function setView(name) {
+    root.player = Object.assign({}, root.player, { view: name })
+    root.action("view", [name])
   }
 
   function switchPanel(direction) {
@@ -764,11 +784,13 @@ Panel {
     // omarchy-shell crsstha.ytmusic show home|search|library|now|settings
     function show(tab: string): void {
       root.open()
+      if (tab !== "now") root.compact = false
       root.setTab(tab)
     }
     // omarchy-shell crsstha.ytmusic search "daft punk"
     function search(query: string): void {
       root.open()
+      root.compact = false
       root.setTab("search")
       searchView.field.text = query
       root.searchQuery = query
@@ -797,7 +819,7 @@ Panel {
     // No inner padding: the content sets its own, like the design.
     padding: 0
     contentWidth: panel.fittedContentWidth(420)
-    contentHeight: panel.fittedContentHeight(header.height + body.implicitHeight, 720)
+    contentHeight: panel.fittedContentHeight((header.visible ? header.height : 0) + body.implicitHeight, 720)
 
     // KeyboardPanel doesn't expose its card, so walk up from our content to it
     // (the BorderSurface holding it) for the design's tint and corners.
@@ -845,13 +867,14 @@ Panel {
 
       Header {
         id: header
+        visible: !root.compact
         app: root
       }
 
 
       Flickable {
         id: scroller
-        anchors.top: header.bottom
+        anchors.top: header.visible ? header.bottom : parent.top
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -877,7 +900,7 @@ Panel {
           }
 
           Column {
-            visible: root.status === "offline" || root.message !== ""
+            visible: !root.compact && (root.status === "offline" || root.message !== "")
             width: parent.width
             leftPadding: 18
             rightPadding: 18
@@ -902,6 +925,10 @@ Panel {
           }
 
           PageView {
+            app: root
+          }
+
+          MiniView {
             app: root
           }
 

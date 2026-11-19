@@ -232,7 +232,7 @@ with tempfile.TemporaryDirectory() as home:
         assert cli("library")[1]["code"] == "unauthorized"
         assert cli("repeat") == (0, {"ok": True}) and cli("state")[1]["repeat"] == "ALL"
         assert cli("volume", "250") == (0, {"ok": True}) and cli("state")[1]["volume"] == 100
-        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text()) == {"volume": 100, "eq": "flat", "boost": False, "autoPause": True, "recent": []}
+        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text()) == {"volume": 100, "eq": "flat", "boost": False, "autoPause": True, "view": "large", "recent": []}
 
         # Recent searches: newest first, no repeats (ignoring case), kept in state.json.
         assert cli("recentadd", "daft", "punk")[1]["recent"] == ["daft punk"]
@@ -255,6 +255,12 @@ with tempfile.TemporaryDirectory() as home:
         assert cli("eq", "Bass") == (0, {"ok": True}) and cli("state")[1]["eq"] == "bass"
         assert cli("eq", "disco")[1]["error"] == bar.USAGE["eq"]
         assert json.loads(Path(home, "state/ytm-bar/state.json").read_text())["eq"] == "bass"
+
+        # View size: large until set, kept in state.json.
+        assert cli("state")[1]["view"] == "large"
+        assert cli("view", "Compact") == (0, {"ok": True}) and cli("state")[1]["view"] == "compact"
+        assert cli("view", "tiny")[1]["error"] == bar.USAGE["view"]
+        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text())["view"] == "compact"
 
         assert cli("sleep", "30") == (0, {"ok": True})
         assert cli("state")[1]["sleep"] == {"mode": "min", "left": 1800, "minutes": 30}

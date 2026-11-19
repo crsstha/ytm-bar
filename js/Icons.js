@@ -45,5 +45,7 @@ var paths = {
   moon: "M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z",
   up: "M12 19V5M6 11l6-6 6 6",
   close: "M6 6l12 12M18 6L6 18",
+  // Expand: the mini player back to the full card.
+  expand: "M15 4h5v5M9 20H4v-5M20 4l-6 6M4 20l6-6",
   logout: "M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
 }

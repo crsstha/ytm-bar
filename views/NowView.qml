@@ -9,11 +9,11 @@ Column {
   width: parent ? parent.width : 0
 
   Note {
-    visible: view.app.page === null && view.app.tab === "now" && view.app.status === "idle"
+    visible: !view.app.compact && view.app.page === null && view.app.tab === "now" && view.app.status === "idle"
     text: "Nothing playing — find something in Search or For you."
   }
   Column {
-    visible: view.app.page === null && view.app.tab === "now" && view.app.status === "ok" && view.app.song !== null
+    visible: !view.app.compact && view.app.page === null && view.app.tab === "now" && view.app.status === "ok" && view.app.song !== null
     width: parent.width
 
     NowHeader { app: view.app }
