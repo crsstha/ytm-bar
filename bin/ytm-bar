@@ -12,10 +12,13 @@ browsing and radio, mpv + yt-dlp for the audio.
   ytm-bar login           The same, by pasting request headers from your browser.
   ytm-bar logout          Forget the account.
   ytm-bar account         Whether you're logged in, and as whom.
-  ytm-bar stats           Memory used by the service and mpv, in MB.
+  ytm-bar stats           Memory used by the service and mpv, in MB, and the audio playing.
   ytm-bar song            The current song, as JSON.
   ytm-bar state           Like / shuffle / repeat / volume and the queue, as JSON.
   ytm-bar queue           The queue only, as JSON.
+  ytm-bar lyrics [VIDEO_ID]
+                          A song's lyrics (the current one by default), timed
+                          line by line when YouTube has them.
   ytm-bar toggle | next | previous | like | dislike | shuffle | repeat
   ytm-bar seek SECONDS    Jump to a position in the current song.
   ytm-bar volume PERCENT  Set the volume (0-100, or 0-150 with boost).
@@ -204,7 +207,7 @@ USAGE = {
     "recentadd": "Usage: ytm-bar recentadd QUERY",
     "unsave": "Usage: ytm-bar unsave PLAYLIST_ID",
 }
-COMMANDS = {"song", "state", "queue", "toggle", "next", "previous", "like", "dislike",
+COMMANDS = {"song", "state", "queue", "lyrics", "toggle", "next", "previous", "like", "dislike",
             "shuffle", "repeat", "home", "library", "account", "login", "signin", "logout", "stats",
             "playlists", "browse", "recent", "recentclear",
             "mute", "boost", "autopause", *USAGE}
@@ -219,6 +222,7 @@ EQ_PRESETS = {
     "loudness": (5, 2, 0, 2, 5),
     "night": (-1, 0, 2, 1, -1),
 }
+LYRICS_KEEP = 50  # songs whose lyrics stay in memory
 BOOST_MAX = 150  # volume % allowed with boost on
 # Auto-pause: another app's sound pauses the music, which carries on after it.
 AUDIO_CLIENT = "ytm-bar"  # mpv's application.name, to tell its stream from others
@@ -235,6 +239,54 @@ def eq_filter(name):
         return ""
     bands = [f"equalizer=f={f}:t=o:w=1.5:g={g}" for f, g in zip(EQ_BANDS, gains) if g]
     return "lavfi=[" + ",".join([f"volume={-max(0, *gains)}dB"] + bands) + "]"
+
+
+LRCLIB = "https://lrclib.net/api/search"
+# Video titles carry extras LRCLIB's song titles don't: "(Official Video)" and such.
+TITLE_EXTRAS = re.compile(r"\s*[(\[][^)\]]*\b(official|video|audio|lyrics?|visuali[sz]er|mv|hd|4k|remaster(ed)?)\b[^)\]]*[)\]]", re.I)
+LRC_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
+
+
+def lrclib_search(params):
+    request = urllib.request.Request(f"{LRCLIB}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "ytm-bar"})
+    try:
+        with urllib.request.urlopen(request, timeout=6) as resp:
+            results = json.loads(resp.read())
+    except (OSError, ValueError):
+        return []
+    return [r for r in results if isinstance(r, dict) and r.get("syncedLyrics")] if isinstance(results, list) else []
+
+
+def closest(results, duration, slack):
+    """The result nearest the song's length, within `slack` seconds (any, without a length)."""
+    if not duration:
+        return results[0] if results else None
+    near = [r for r in results if abs((r.get("duration") or 0) - duration) <= slack]
+    return min(near, key=lambda r: abs((r.get("duration") or 0) - duration)) if near else None
+
+
+def lrclib_lyrics(title, artist, duration):
+    """Timed lines for a song from LRCLIB (lrclib.net, free and open), or None.
+    Only the title and artist are sent. YouTube sometimes names an artist
+    differently (a real name for a stage name), so a miss is tried again by
+    title alone, accepted only when its length matches closely."""
+    title = TITLE_EXTRAS.sub("", title).strip()
+    artist = artist.split(",")[0].split(" & ")[0].strip()
+    if not title:
+        return None
+    match = closest(lrclib_search({"track_name": title, "artist_name": artist}), duration, 4) if artist else None
+    if match is None and duration:
+        match = closest(lrclib_search({"track_name": title}), duration, 2)
+    if match is None:
+        return None
+    lines = []
+    for row in match["syncedLyrics"].splitlines():
+        stamps = LRC_TIME.findall(row)
+        text = LRC_TIME.sub("", row).strip()
+        for minutes, seconds in stamps:
+            lines.append({"time": round(int(minutes) * 60 + float(seconds), 2), "text": text or "♪"})
+    lines.sort(key=lambda line: line["time"])
+    return lines or None
 
 
 class ApiError(Exception):
@@ -695,6 +747,8 @@ class Player:
         self._yt_auth = None
         self._home = (0, None, None)  # (time, auth, sections)
         self._account = (None, None)  # (auth, info)
+        self._lyrics = {}  # videoId -> lyrics(...), the last LYRICS_KEEP songs
+        self._yt_public = None  # signed out: YouTube refuses timed lyrics to a login
         self._signin = None  # the sign-in window's process, while it's watched
         self._session = ""  # what session.json holds
         self._resuming = None  # (videoId, position) until the restored song has loaded
@@ -1537,11 +1591,82 @@ class Player:
             self.sleep = None
             mpv.set("pause", True)
 
+    def lyrics(self, args):
+        """Lyrics for a song: timed lines ({"time", "text"}) from YouTube Music or,
+        when it has none, from LRCLIB; plain lines if only those exist; none if
+        neither has lyrics. Kept per song."""
+        video_id = args[0] if args and args[0] else None
+        if video_id is None:
+            track = self.current()[0]
+            if track is None:
+                raise ApiError("failed", "Nothing playing")
+            video_id = track["videoId"]
+        if not re.fullmatch(r"[\w-]{11}", video_id):
+            raise ApiError("failed", "Usage: ytm-bar lyrics [VIDEO_ID]")
+        cached = self._lyrics.get(video_id)
+        if cached is None:
+            cached = {"videoId": video_id, "synced": False, "lines": [], "source": ""}
+            found, song, problem = None, {}, None
+            try:
+                if self._yt_public is None:
+                    from ytmusicapi import YTMusic
+                    self._yt_public = YTMusic()
+                yt = self._yt_public
+                watch = yt.get_watch_playlist(videoId=video_id, limit=1)
+                song = (watch.get("tracks") or [{}])[0]
+                browse_id = watch.get("lyrics")
+                found = yt.get_lyrics(browse_id, timestamps=True) if browse_id else None
+            except ImportError:
+                problem = "ytmusicapi isn't installed — run: omarchy pkg add python-ytmusicapi"
+            except Exception as e:
+                problem = f"YouTube Music: {e}"
+            if not (found and found.get("hasTimestamps")):
+                known = self.tracks.get(video_id) or {}
+                timed = lrclib_lyrics(song.get("title") or known.get("title") or "",
+                                      artists_of(song) if song.get("artists") else known.get("artist") or "",
+                                      seconds_of(song.get("length") or "") or known.get("duration") or 0)
+                if timed:
+                    cached.update(synced=True, lines=timed, source="LRCLIB")
+                    found = None
+                elif problem and not found:
+                    raise ApiError("failed", problem)
+            if found and found.get("lyrics"):
+                cached["source"] = (found.get("source") or "").removeprefix("Source: ").strip()
+                if found.get("hasTimestamps"):
+                    cached["synced"] = True
+                    cached["lines"] = [{"time": round(line.start_time / 1000, 2), "text": line.text}
+                                       for line in found["lyrics"]]
+                else:
+                    cached["lines"] = [{"text": text} for text in found["lyrics"].splitlines()]
+            while len(self._lyrics) >= LYRICS_KEEP:
+                self._lyrics.pop(next(iter(self._lyrics)))
+            self._lyrics[video_id] = cached
+        return cached
+
     def stats(self, args):
         """Memory in use: this service, and mpv (the player and its buffers)."""
         mpv = self.player(start=False)
         service, player = rss_mb(os.getpid()), rss_mb(mpv.proc.pid) if mpv else 0
-        return {"service": service, "mpv": player, "total": round(service + player, 1)}
+        return {"service": service, "mpv": player, "total": round(service + player, 1),
+                "audio": self.audio_info(mpv)}
+
+    def audio_info(self, mpv):
+        """What mpv is decoding now: codec, live bitrate in kbps (Opus is variable,
+        so it moves), sample rate in kHz. None with no song loaded."""
+        if mpv is None:
+            return None
+        try:
+            if mpv.get("idle-active", True):
+                return None
+            codec = mpv.get("audio-codec-name")
+            bitrate = mpv.get("audio-bitrate")
+            rate = (mpv.get("audio-params") or {}).get("samplerate")
+        except ApiError:
+            return None
+        if not codec:
+            return None
+        return {"codec": codec, "kbps": round(bitrate / 1000) if bitrate else None,
+                "khz": round(rate / 1000, 1) if rate else None}
 
     # -- Resuming where you left off.
 

@@ -39,7 +39,15 @@ Panel {
   onSongAccentChanged: Theme.accent = songAccent
   // Up next as a row of covers, or the editable list.
   property bool queueAsList: false
-  // Memory in use (ytm-bar stats), refreshed while Settings is open.
+  // Lyrics in place of Up next (ytm-bar lyrics), for the current song.
+  property bool lyricsShown: false
+  property var lyrics: null  // { videoId, synced, lines: [{ time?, text }], source }
+  property bool lyricsLoading: false
+  property string lyricsError: ""
+  // Fetched as soon as the popup opens on a song, so the box is ready when shown.
+  readonly property string lyricsFor: song && (lyricsShown || opened) ? song.videoId : ""
+  onLyricsForChanged: loadLyrics()
+  // Memory in use and the audio playing (ytm-bar stats), refreshed while Settings is open.
   property var stats: null
   // Your playlists, for "Add to playlist" (Playing) and "New playlist" (Saved).
   property bool addToOpen: false
@@ -640,6 +648,20 @@ Panel {
     var query = root.searchQuery.trim()
     if (query === "") return
     root.call("recentadd", [query], function(result) { if (result.ok) root.recentSearches = result.recent })
+  }
+
+  function loadLyrics() {
+    var videoId = root.lyricsFor
+    if (videoId === "" || (root.lyrics && root.lyrics.videoId === videoId)) return
+    root.lyrics = null
+    root.lyricsError = ""
+    root.lyricsLoading = true
+    root.call("lyrics", [videoId], function(result) {
+      if (root.lyricsFor !== videoId) return  // the song changed meanwhile
+      root.lyricsLoading = false
+      if (result.ok) root.lyrics = result
+      else root.lyricsError = result.error || "Couldn't load the lyrics"
+    })
   }
 
   function loadStats() {

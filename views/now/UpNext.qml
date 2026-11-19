@@ -1,7 +1,7 @@
 import QtQuick
 import "../../components"
 
-// Up next, in a darker well along the bottom of the card.
+// Up next (or the lyrics, with the mic on), in a darker well along the bottom of the card.
 Rectangle {
   id: view
   required property var app
@@ -27,17 +27,34 @@ Rectangle {
       width: parent.width - 36
       height: upNext.implicitHeight + 8
 
-      SectionHeader { id: upNext; text: "Up next" }
+      SectionHeader { id: upNext; text: app.lyricsShown ? "Lyrics" : "Up next" }
       Mono {
-        anchors.right: queueMode.left
+        visible: !app.lyricsShown
+        anchors.right: lyricsToggle.left
         anchors.rightMargin: 6
         anchors.baseline: upNext.baseline
         text: app.player.queueCount + (app.player.queueCount === 1 ? " track" : " tracks")
         color: Theme.white(0.35)
       }
+      // Lyrics in place of Up next.
+      IconButton {
+        id: lyricsToggle
+        anchors.right: queueMode.visible ? queueMode.left : parent.right
+        anchors.rightMargin: queueMode.visible ? 2 : -8
+        anchors.verticalCenter: upNext.verticalCenter
+        width: 26
+        height: 26
+        iconSize: 14
+        icon: "lyrics"
+        tip: app.lyricsShown ? "Back to Up next" : "Lyrics"
+        iconColor: app.lyricsShown ? Theme.accent : (lyricsHover.hovered ? "#ffffff" : Theme.white(0.45))
+        HoverHandler { id: lyricsHover }
+        onClicked: app.lyricsShown = !app.lyricsShown
+      }
       // Covers or the list (where songs can be moved and removed).
       IconButton {
         id: queueMode
+        visible: !app.lyricsShown
         anchors.right: parent.right
         anchors.rightMargin: -8
         anchors.verticalCenter: upNext.verticalCenter
@@ -53,7 +70,7 @@ Rectangle {
     }
     ListView {
       id: coverRow
-      visible: !app.queueAsList && count > 0
+      visible: !app.lyricsShown && !app.queueAsList && count > 0
       x: 18
       width: parent.width - 18
       height: visible ? 136 : 0
@@ -107,7 +124,7 @@ Rectangle {
       }
     }
     Flickable {
-      visible: app.queueAsList
+      visible: !app.lyricsShown && app.queueAsList
       x: 8
       width: parent.width - 16
       height: visible ? Math.min(queueList.implicitHeight, app.queueRows * 53) : 0
@@ -131,8 +148,12 @@ Rectangle {
       }
     }
     Note {
-      visible: app.player.queue.length === 0
+      visible: !app.lyricsShown && app.player.queue.length === 0
       text: "Queue is empty"
+    }
+    Lyrics {
+      visible: app.lyricsShown
+      app: view.app
     }
   }
 }

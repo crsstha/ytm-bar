@@ -96,6 +96,10 @@ Music.
 
 - **Playing** — controls, volume and the up-next queue (drag to reorder, hover to
   play next or remove). The radio for the current song keeps the queue going.
+  The lyrics button (in Up next's header) shows the lyrics in its place, lit
+  line by line with the song and clickable to jump there: timed lyrics from
+  YouTube Music or, when it has none, from [LRCLIB](https://lrclib.net) (only
+  the title and artist are sent).
 - **Search** — recent searches and mood and genre tiles before you type, then
   results by type. **Saved · For you** — your library and YouTube's picks.
   Click a song to play it; albums, artists, playlists and moods open as a page.
@@ -103,7 +107,7 @@ Music.
   to one of your playlists, or to a new one; **Saved → New playlist** makes an
   empty one. New playlists are private. On someone else's playlist (say, from
   For you), **Save** adds it to Saved.
-- **⚙ Settings** — sleep timer, equalizer, volume boost, **Open in TUI**, account.
+- **⚙ Settings** — sleep timer, equalizer, volume boost, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
 
 Media keys work too. When another app plays sound — a video, a call — the
 music pauses, and carries on once it stops (Settings → **Pause for other
@@ -139,7 +143,7 @@ ytm-bar toggle | next | previous | like | shuffle | repeat
 ytm-bar search QUERY | play VIDEO_ID | volume PERCENT | sleep MINUTES|end|off
 ytm-bar playlists | newplaylist TITLE [VIDEO_ID] | addto PLAYLIST_ID VIDEO_ID
 ytm-bar save | unsave PLAYLIST_ID
-ytm-bar song | queue | stats | signin | logout  # ytm-bar --help for all
+ytm-bar song | queue | lyrics | stats | signin | logout  # ytm-bar --help for all
 ```
 
 ## Troubleshooting

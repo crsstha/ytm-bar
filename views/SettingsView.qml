@@ -1,7 +1,7 @@
 import QtQuick
 import "settings"
 
-// Settings: sleep timer, sound, interface, memory and the YouTube Music account.
+// Settings: sleep timer, sound, interface, playback, memory and the YouTube Music account.
 Column {
   id: view
   required property var app
@@ -18,6 +18,7 @@ Column {
   VolumeBoost { app: view.app }
   AutoPause { app: view.app }
   TerminalInterface { app: view.app }
+  Playback { app: view.app }
   MemoryUsage { app: view.app }
   Account {
     id: account
