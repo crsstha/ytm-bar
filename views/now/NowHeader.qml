@@ -83,12 +83,14 @@ Item {
       icon: "dislike"
       tip: app.player.like === "DISLIKE" ? "Disliked" : "Dislike and skip"
       iconColor: app.player.like === "DISLIKE" ? Theme.accent : Theme.white(0.55)
+      busy: app.rating === "dislike"
       onClicked: app.action("dislike")
     }
     IconButton {
       icon: app.player.like === "LIKE" ? "likeFill" : "like"
       tip: app.player.like === "LIKE" ? "Liked — click to undo" : "Like"
       iconColor: app.player.like === "LIKE" ? Theme.accent : Theme.white(0.55)
+      busy: app.rating === "like"
       onClicked: app.action("like")
     }
   }

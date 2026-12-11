@@ -419,14 +419,29 @@ Panel {
     root.action("volume", [String(Math.round(percent))])
   }
 
+  // "like" or "dislike" while that rating is on its way to YouTube Music
+  // (its button spins); "" otherwise.
+  property string rating: ""
   function action(name, args) {
     if (root.status !== "ok" && root.status !== "idle") return
-    if ((name === "like" || name === "dislike") && !root.player.loggedIn) {
+    var rate = name === "like" || name === "dislike"
+    if (rate && !root.player.loggedIn) {
       root.message = "Log in (Settings) to like songs."
       return
     }
+    if (rate) {
+      if (root.rating !== "") return  // one at a time
+      root.rating = name
+    }
+    var was = root.player.like
     root.call(name, args, function(result) {
       root.message = result.ok ? "" : (result.error || "That didn't work")
+      if (rate) {
+        // Show the new rating now rather than at the next re-read.
+        var wanted = name === "like" ? "LIKE" : "DISLIKE"
+        if (result.ok) root.player = Object.assign({}, root.player, { like: was === wanted ? "INDIFFERENT" : wanted })
+        root.rating = ""
+      }
       settleTimer.restart()
     })
   }
