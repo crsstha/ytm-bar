@@ -874,6 +874,10 @@ class Player:
                 self.song_changed(message.get("data"))
             elif event == "file-loaded" and self.mpv:
                 self.song_changed(self.mpv.get("playlist-pos", -1))
+            elif event == "end-file" and message.get("reason") == "error":
+                # mpv couldn't load the song and moves on. Log it so the cause shows in journalctl.
+                print(f"ytm-bar: couldn't play a song: {message.get('file_error', 'unknown error')}",
+                      file=sys.stderr, flush=True)
             elif event == "end-file" and message.get("reason") == "eof" and self.sleep and self.sleep["mode"] == "end":
                 # Sleep timer "end of song": the next song loads paused.
                 self.sleep = None
