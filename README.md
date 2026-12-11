@@ -96,6 +96,11 @@ Music.
 
 - **Playing** — controls, volume and the up-next queue (drag to reorder, hover to
   play next or remove). The radio for the current song keeps the queue going.
+  The lyrics button (next to the song's title) fills the card with the lyrics
+  over the cover's colours, lit line by line with the song and clickable to
+  jump there (`omarchy-shell crsstha.ytmusic lyrics` opens them): timed lyrics from
+  YouTube Music or, when it has none, from [LRCLIB](https://lrclib.net) (only
+  the title and artist are sent).
 - **Search** — recent searches and mood and genre tiles before you type, then
   results by type. **Saved · For you** — your library and YouTube's picks.
   Click a song to play it; albums, artists, playlists and moods open as a page.
@@ -103,7 +108,14 @@ Music.
   to one of your playlists, or to a new one; **Saved → New playlist** makes an
   empty one. New playlists are private. On someone else's playlist (say, from
   For you), **Save** adds it to Saved.
-- **⚙ Settings** — sleep timer, equalizer, volume boost, **Open in TUI**, account.
+- **⚙ Settings** — sleep timer (a preset, or any length: `45`, `1h30`), equalizer, volume boost, **Compact view**, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
+
+**The mini player** — the collapse button by ⚙, a click on the cover, **Compact
+view** in Settings, or `omarchy-shell crsstha.ytmusic mini` — is a small card:
+the title and artist over the song's waveform; click the waveform to play or
+pause. It stays the popup's size from then on (`ytm-bar view compact|large`). ⤢
+(or `omarchy-shell crsstha.ytmusic expand`) brings back the full card, and `omarchy-shell crsstha.ytmusic show search`
+(or any tab) opens it for that time. With nothing playing it's the full card.
 
 Media keys work too. When another app plays sound — a video, a call — the
 music pauses, and carries on once it stops (Settings → **Pause for other
@@ -139,7 +151,7 @@ ytm-bar toggle | next | previous | like | shuffle | repeat
 ytm-bar search QUERY | play VIDEO_ID | volume PERCENT | sleep MINUTES|end|off
 ytm-bar playlists | newplaylist TITLE [VIDEO_ID] | addto PLAYLIST_ID VIDEO_ID
 ytm-bar save | unsave PLAYLIST_ID
-ytm-bar song | queue | stats | signin | logout  # ytm-bar --help for all
+ytm-bar song | queue | lyrics | stats | signin | logout  # ytm-bar --help for all
 ```
 
 ## Troubleshooting
@@ -165,6 +177,11 @@ ytm-bar song | queue | stats | signin | logout  # ytm-bar --help for all
 - Fonts: [Geist](https://github.com/vercel/geist-font), under the SIL Open Font
   License (`fonts/OFL.txt`).
 - Tests: `python3 tests/test_cli.py`.
+- Code: `BarWidget.qml` is the pill; `Panel.qml` holds the popup's state and
+  talks to the service. The popup itself is in `views/` (one file per tab,
+  with `now/` and `settings/` split into parts), built from `components/`
+  (buttons, rows, art, the `Theme` singleton). Icon paths and small helpers
+  are in `js/`.
 - Built by crsstha with [Claude](https://claude.ai) (Anthropic) as co-author.
 
 ## Remove

@@ -1,0 +1,17 @@
+singleton Theme 1.0 Theme.qml
+Art 1.0 Art.qml
+Chip 1.0 Chip.qml
+EntryRow 1.0 EntryRow.qml
+IconButton 1.0 IconButton.qml
+Icon 1.0 Icon.qml
+Label 1.0 Label.qml
+Mono 1.0 Mono.qml
+NewPlaylistField 1.0 NewPlaylistField.qml
+Note 1.0 Note.qml
+Pill 1.0 Pill.qml
+SectionHeader 1.0 SectionHeader.qml
+Sections 1.0 Sections.qml
+Skeleton 1.0 Skeleton.qml
+Tip 1.0 Tip.qml
+Track 1.0 Track.qml
+WaveTrack 1.0 WaveTrack.qml
