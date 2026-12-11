@@ -96,6 +96,9 @@ many = [{**song, "videoId": f"s{i:010d}"} for i in range(20)]
 assert len(bar.search_sections(many)[0]["items"]) == bar.FILTERS["songs"][2]
 assert len(bar.search_sections(many, "songs")[0]["items"]) == bar.FILTERS["songs"][3]
 assert bar.search_sections([], "albums") == [] and bar.search_sections(None) == []
+# YouTube sometimes sends empty (None) items in home shelves and results.
+assert bar.entries_of([None, song]) == bar.entries_of([song])
+assert bar.search_sections([None, artist, song]) == bar.search_sections([artist, song])
 
 
 # write_private: a new file and folder only this user can open, whatever the umask.

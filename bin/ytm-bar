@@ -399,7 +399,7 @@ def entries_of(items, limit=None, numbered=False):
     carry their position, for playing an album or playlist from that song."""
     rows, seen = [], set()
     for item in items or []:
-        row = entry_of(item)
+        row = entry_of(item) if item else None
         if row is None or not row["id"] or (row["type"], row["id"]) in seen:
             continue
         seen.add((row["type"], row["id"]))
@@ -419,7 +419,7 @@ def search_sections(items, filter_name="all"):
         rows = entries_of(items, limit)
         return [{"title": title, "items": rows}] if rows else []
     sections = []
-    top = [item for item in items or [] if item.get("category") == "Top result"][:1]
+    top = [item for item in items or [] if item and item.get("category") == "Top result"][:1]
     top_rows = entries_of(top)
     if top_rows:
         sections.append({"title": "Top result", "items": top_rows})
@@ -839,6 +839,8 @@ class Player:
         """Keep track details for songs we may queue, so the panel can show them."""
         tracks = []
         for item in items or []:
+            if not item:  # YouTube sometimes sends empty shelf items
+                continue
             if item.get("videoId") and item.get("isAvailable") is not False:
                 track = track_of(item)
                 track["image"] = track["image"] or image
