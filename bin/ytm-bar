@@ -74,6 +74,7 @@ import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -444,10 +445,25 @@ def normalize_headers(text):
     return "\n".join(f"{name}: {value}" for name, value in pairs if not name.startswith(":"))
 
 
+def yt_dlp_cookies():
+    """yt-dlp's cookie reader. Omarchy's yt-dlp package ships only the
+    zipapp /usr/bin/yt-dlp, with no yt_dlp module for Python to import; the
+    module is inside that archive, so it's imported from there instead."""
+    try:
+        from yt_dlp.cookies import extract_cookies_from_browser
+    except ImportError:
+        app = shutil.which("yt-dlp")
+        if not app or not zipfile.is_zipfile(app):
+            raise ApiError("failed", "Signing in needs yt-dlp — run: omarchy pkg add yt-dlp")
+        sys.path.append(os.path.realpath(app))
+        from yt_dlp.cookies import extract_cookies_from_browser
+    return extract_cookies_from_browser
+
+
 def profile_headers(profile):
     """Request headers for YouTube Music made from the cookies in a Chromium
     profile, or None while it isn't signed in."""
-    from yt_dlp.cookies import extract_cookies_from_browser
+    extract_cookies_from_browser = yt_dlp_cookies()
     if not any(Path(profile).glob("*/**/Cookies")):
         return None  # Chromium hasn't saved any cookies yet
     # --password-store=basic (see Player.signin) encrypts with a fixed key, so
