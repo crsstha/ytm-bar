@@ -29,7 +29,7 @@ omarchy plugin add https://github.com/crsstha/ytm-bar --enable
 The widget appears in the bar, and the player service starts by itself when the
 bar loads.
 
-**Dependencies** — required: `mpv`, `yt-dlp`, `python-ytmusicapi`. Optional:
+**Dependencies** — required: `mpv` (0.42 or newer: older ones can't start YouTube songs), `yt-dlp`, `python-ytmusicapi`. Optional:
 `mpv-mpris` (media keys), `python-pillow` (cover colours, cover art in the
 terminal), Chromium, Chrome or Brave (Sign in with Google). Without
 `python-pillow` the card stays amber instead of taking the cover's colour.

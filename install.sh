@@ -94,6 +94,12 @@ if (( ${#missing[@]} )); then
 else
   echo "    mpv, yt-dlp, ytmusicapi, mpv-mpris and pillow are installed"
 fi
+# mpv before 0.42 opens a YouTube song before YouTube allows it (HTTP 403), so
+# no song ever starts (issue #4); 0.42 waits for it.
+mpv_version=$(pacman -Q mpv 2>/dev/null | awk '{print $2}')
+if [[ -n $mpv_version ]] && (( $(vercmp "$mpv_version" 1:0.42) < 0 )); then
+  echo "    ! mpv $mpv_version can't start YouTube songs — update to 0.42 or newer: sudo pacman -Syu"
+fi
 
 echo "--> Scripts"
 link "$REPO/bin/ytm-bar" "$BIN/ytm-bar"
