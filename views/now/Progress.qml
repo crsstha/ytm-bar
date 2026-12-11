@@ -17,6 +17,7 @@ Column {
     maximum: Math.max(1, app.song ? app.song.songDuration : 1)
     value: app.elapsed
     seed: app.song ? app.song.videoId : ""
+    playing: app.playing && app.opened
     onPicked: function(value) { app.seek(value) }
   }
   Item {

@@ -39,7 +39,7 @@ Panel {
   onSongAccentChanged: Theme.accent = songAccent
   // Up next as a row of covers, or the editable list.
   property bool queueAsList: false
-  // Lyrics in place of Up next (ytm-bar lyrics), for the current song.
+  // Lyrics in place of the player on Playing (ytm-bar lyrics), for the current song.
   property bool lyricsShown: false
   property var lyrics: null  // { videoId, synced, lines: [{ time?, text }], source }
   property bool lyricsLoading: false
@@ -74,7 +74,8 @@ Panel {
 
   // "now", "search", "library", "home" or "settings".
   property string tab: "now"
-  // The mini player in place of the full card (Settings → Compact view).
+  // The mini player in place of the full card (Settings → Compact view, the
+  // collapse button in the header, or a click on the cover).
   // Decided when the popup opens, so changing the setting doesn't resize the
   // open card; a tab shortcut, ⤢ or the song going away bring the full card.
   property bool compact: false
@@ -225,6 +226,15 @@ Panel {
   function expand() {
     root.compact = false
     if (root.player.view === "compact") root.setView("large")
+    tabFade.restart()
+  }
+  // The collapse button and the cover on Playing: the mini player, now and
+  // from then on (the mirror of ⤢).
+  function enterMini() {
+    if (root.status !== "ok" || root.song === null) return
+    root.compact = true
+    root.setTab("now")
+    if (root.player.view !== "compact") root.setView("compact")
     tabFade.restart()
   }
   function setView(name) {
@@ -445,6 +455,7 @@ Panel {
   // ---- Tabs and pages.
   function setTab(name) {
     root.tab = name
+    root.lyricsShown = false
     root.pages = []
     scroller.contentY = 0
     if (name === "home" && root.homeSections.length === 0 && !root.homeLoading) root.loadHome()
@@ -788,6 +799,11 @@ Panel {
       if (tab !== "now") root.compact = false
       root.setTab(tab)
     }
+    // omarchy-shell crsstha.ytmusic mini | expand: the mini player, or the full card.
+    function mini(): void { root.open(); root.enterMini() }
+    function expand(): void { root.open(); root.expand() }
+    // omarchy-shell crsstha.ytmusic lyrics: Playing, showing the lyrics.
+    function lyrics(): void { root.open(); root.compact = false; root.setTab("now"); root.lyricsShown = true }
     // omarchy-shell crsstha.ytmusic search "daft punk"
     function search(query: string): void {
       root.open()
@@ -819,7 +835,8 @@ Panel {
     BackgroundEffect.blurRegion: Region { item: panel.cardSurface; radius: Theme.cardRadius }
     // No inner padding: the content sets its own, like the design.
     padding: 0
-    contentWidth: panel.fittedContentWidth(420)
+    // The mini player is a narrower card (the design's 300px).
+    contentWidth: panel.fittedContentWidth(root.compact ? 300 : 420)
     contentHeight: panel.fittedContentHeight((header.visible ? header.height : 0) + body.implicitHeight, 720)
 
     // KeyboardPanel doesn't expose its card, so walk up from our content to it
@@ -838,7 +855,7 @@ Panel {
     PanelKeyCatcher {
       id: keyCatcher
       anchors.fill: parent
-      onCloseRequested: root.pages.length > 0 ? root.back() : root.close()
+      onCloseRequested: root.pages.length > 0 ? root.back() : root.lyricsShown ? (root.lyricsShown = false) : root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
 
       // The warm glow from the top-left corner, kept inside the rounded card.

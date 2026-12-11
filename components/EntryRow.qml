@@ -116,9 +116,42 @@ Rectangle {
       anchors.right: parent.right
       anchors.rightMargin: 4
       anchors.verticalCenter: parent.verticalCenter
-      visible: row.timed && !nextButton.visible && !row.showActions
+      visible: row.timed && !row.current && !nextButton.visible && !row.showActions
       text: row.modelData.length || ""
       color: Theme.white(0.4)
+    }
+    // The song playing: three bars bouncing in the accent, still when paused.
+    Row {
+      anchors.right: parent.right
+      anchors.rightMargin: 8
+      anchors.verticalCenter: parent.verticalCenter
+      visible: row.timed && row.current && !nextButton.visible
+      spacing: 2
+
+      Repeater {
+        model: [0, 350, 600]
+        delegate: Rectangle {
+          id: eqBar
+          required property int modelData
+          width: 3
+          height: 14
+          radius: 1
+          color: Theme.accent
+          property real level: 1
+          transform: Scale { origin.y: eqBar.height / 2; yScale: eqBar.level }
+          SequentialAnimation on level {
+            running: eqBar.visible && row.app.opened
+            paused: running && !row.app.playing
+            loops: Animation.Infinite
+            PauseAnimation { duration: 800 - eqBar.modelData }
+            SequentialAnimation {
+              loops: Animation.Infinite
+              NumberAnimation { to: 0.3; duration: 400; easing.type: Easing.InOutSine }
+              NumberAnimation { to: 1; duration: 400; easing.type: Easing.InOutSine }
+            }
+          }
+        }
+      }
     }
     Icon {
       anchors.right: parent.right

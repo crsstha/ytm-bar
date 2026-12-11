@@ -10,7 +10,7 @@ Column {
   spacing: 10
   Item { width: 1; height: 10 }
   SectionHeader { text: "Interface" }
-  // Compact view: the popup as a one-row mini player (Panel.qml, views/MiniView.qml).
+  // Compact view: the popup as the mini player (Panel.qml, views/MiniView.qml).
   Rectangle {
     readonly property bool on: app.player.view === "compact"
     id: sizeRow
@@ -33,7 +33,7 @@ Column {
         width: parent.width
         wrapMode: Text.Wrap
         elide: Text.ElideNone
-        text: sizeRow.on ? "A one-row mini player, from the next time it opens." : "Open as a one-row mini player instead of the full card."
+        text: sizeRow.on ? "The mini player, from the next time it opens." : "Open as the mini player instead of the full card."
         font.pixelSize: 12
         color: Theme.white(0.45)
       }

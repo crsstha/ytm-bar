@@ -1,7 +1,7 @@
 import QtQuick
 import "../../components"
 
-// Cover, title, like / dislike.
+// Cover, title, add to playlist, lyrics, like / dislike.
 Item {
   id: view
   required property var app
@@ -17,6 +17,19 @@ Item {
     radius: 14
     source: app.song && app.song.imageSrc ? app.song.imageSrc : ""
     seed: app.song ? app.song.title : ""
+
+    // Click the cover for the mini player.
+    MouseArea {
+      id: coverArea
+      anchors.fill: parent
+      hoverEnabled: true
+      cursorShape: Qt.PointingHandCursor
+      onClicked: app.enterMini()
+    }
+    Tip {
+      visible: coverArea.containsMouse
+      text: "Mini player"
+    }
   }
   Column {
     anchors.left: cover.right
@@ -60,6 +73,11 @@ Item {
       color: app.addToOpen ? Theme.white(0.12) : (addToHover.hovered ? Theme.white(0.08) : "transparent")
       HoverHandler { id: addToHover }
       onClicked: app.toggleAddTo()
+    }
+    IconButton {
+      icon: "lyrics"
+      tip: "Lyrics"
+      onClicked: app.lyricsShown = true
     }
     IconButton {
       icon: "dislike"

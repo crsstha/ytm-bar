@@ -1,7 +1,7 @@
 import QtQuick
 import "../components"
 
-// Tabs and Settings.
+// Tabs, the mini player (with a song loaded) and Settings.
 Item {
   id: header
   required property var app
@@ -12,7 +12,7 @@ Item {
     id: segments
     x: 12
     y: 12
-    width: parent.width - 24 - settingsButton.width - 10
+    width: parent.width - 24 - settingsButton.width - 10 - (miniButton.visible ? miniButton.width + 4 : 0)
     height: 36
     radius: 12
     color: Theme.white(0.05)
@@ -51,6 +51,21 @@ Item {
         }
       }
     }
+  }
+  IconButton {
+    id: miniButton
+    visible: app.status === "ok" && app.song !== null
+    x: settingsButton.x - 4 - width
+    y: 12
+    width: 36
+    height: 36
+    icon: "collapse"
+    tip: "Mini player"
+    color: hovered ? Theme.white(0.08) : "transparent"
+    iconColor: hovered ? "#ffffff" : Theme.white(0.6)
+    readonly property bool hovered: miniHover.hovered
+    HoverHandler { id: miniHover }
+    onClicked: app.enterMini()
   }
   IconButton {
     id: settingsButton

@@ -96,8 +96,9 @@ Music.
 
 - **Playing** — controls, volume and the up-next queue (drag to reorder, hover to
   play next or remove). The radio for the current song keeps the queue going.
-  The lyrics button (in Up next's header) shows the lyrics in its place, lit
-  line by line with the song and clickable to jump there: timed lyrics from
+  The lyrics button (next to the song's title) fills the card with the lyrics
+  over the cover's colours, lit line by line with the song and clickable to
+  jump there (`omarchy-shell crsstha.ytmusic lyrics` opens them): timed lyrics from
   YouTube Music or, when it has none, from [LRCLIB](https://lrclib.net) (only
   the title and artist are sent).
 - **Search** — recent searches and mood and genre tiles before you type, then
@@ -107,12 +108,13 @@ Music.
   to one of your playlists, or to a new one; **Saved → New playlist** makes an
   empty one. New playlists are private. On someone else's playlist (say, from
   For you), **Save** adds it to Saved.
-- **⚙ Settings** — sleep timer, equalizer, volume boost, **Compact view**, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
+- **⚙ Settings** — sleep timer (a preset, or any length: `45`, `1h30`), equalizer, volume boost, **Compact view**, **Open in TUI**, the codec and live bitrate (kbps) playing, account.
 
-**Compact view** (Settings) turns the popup into a one-row mini player: cover,
-title, previous / play / next and like, over a short waveform seek bar
-(`ytm-bar view compact|large`). ⤢
-brings back the full card, and `omarchy-shell crsstha.ytmusic show search`
+**The mini player** — the collapse button by ⚙, a click on the cover, **Compact
+view** in Settings, or `omarchy-shell crsstha.ytmusic mini` — is a small card:
+the title and artist over the song's waveform; click the waveform to play or
+pause. It stays the popup's size from then on (`ytm-bar view compact|large`). ⤢
+(or `omarchy-shell crsstha.ytmusic expand`) brings back the full card, and `omarchy-shell crsstha.ytmusic show search`
 (or any tab) opens it for that time. With nothing playing it's the full card.
 
 Media keys work too. When another app plays sound — a video, a call — the
