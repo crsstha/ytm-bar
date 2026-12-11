@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""yt-dlp for mpv's ytdl_hook: bin/ytm-bar points mpv's ytdl_path here.
+
+Looking a song up takes yt-dlp about 4 seconds, and YouTube then holds the
+audio for a few more (available_at, which mpv waits out). The service looks up
+the next songs in the queue ahead of time and keeps yt-dlp's answers in the
+private run folder; for one of those this hands mpv the saved answer at once,
+its wait long over, so the song starts straight away. Any other song goes to
+yt-dlp as before, skipping the HLS formats audio never uses.
+"""
+
+import os
+import re
+import stat
+import sys
+import time
+from pathlib import Path
+
+RUN_DIR = (Path(os.environ["XDG_RUNTIME_DIR"]) / "ytm-bar" if os.environ.get("XDG_RUNTIME_DIR")
+           else Path.home() / ".config/ytm-bar")
+CACHE = RUN_DIR / "ytdl"
+FRESH = 3600  # seconds a saved answer is used; YouTube's audio links last hours
+SKIP_HLS = ["--extractor-args", "youtube:skip=hls"]
+
+
+def video_id(args):
+    """The song mpv asks for: the URL after "--"."""
+    if "--" not in args:
+        return None
+    rest = args[args.index("--") + 1:]
+    match = re.search(r"[?&]v=([\w-]{11})(?:&|$)", rest[0]) if rest else None
+    return match.group(1) if match else None
+
+
+def saved_answer(args, now=None):
+    """yt-dlp's saved answer for the song, if the service saved one lately."""
+    vid = video_id(args)
+    if not vid:
+        return None
+    path = CACHE / f"{vid}.json"
+    try:
+        info = path.lstat()
+        if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
+                or (now or time.time()) - info.st_mtime > FRESH):
+            return None
+        return path.read_bytes()
+    except OSError:
+        return None
+
+
+def yt_dlp_args(args):
+    """mpv's arguments, with the HLS formats skipped."""
+    if "--" not in args:
+        return args
+    at = args.index("--")
+    return args[:at] + SKIP_HLS + args[at:]
+
+
+def main():
+    args = sys.argv[1:]
+    data = saved_answer(args)
+    if data:
+        sys.stdout.buffer.write(data)
+        return
+    os.execvp("yt-dlp", ["yt-dlp", *yt_dlp_args(args)])
+
+
+if __name__ == "__main__":
+    main()

@@ -116,6 +116,19 @@ SESSION_LIMIT = 200  # songs kept
 # In the private folder with the token, never a shared one like /tmp, where
 # another account could put its own socket there first.
 MPV_SOCKET = RUN_DIR / "mpv.sock"
+# Starting a song: yt-dlp takes about 4 seconds to look it up, and YouTube then
+# holds the audio a few more (available_at, which mpv waits out). So the next
+# songs in the queue are looked up ahead of time, and mpv runs yt-dlp through
+# bin/ytm-ytdl, which hands it a saved answer at once, its wait long over.
+YTM_YTDL = Path(__file__).resolve().parent / "ytm-ytdl"
+YTDL_CACHE = RUN_DIR / "ytdl"
+YTDL_FRESH = 3600  # seconds bin/ytm-ytdl uses a saved answer (its FRESH)
+YTDL_RENEW = 600  # look a song up again when its answer is this close to going stale
+PRELOAD_AHEAD = 4  # songs after the current one looked up ahead
+PRELOAD_EVERY = 5  # seconds between checks, besides each song change
+# What mpv 0.42's ytdl_hook asks yt-dlp, so a saved answer stands in for its own.
+YTDL_ARGS = ["--no-warnings", "-J", "--flat-playlist", "--sub-format", "ass/srt/best",
+             "--format", "bestaudio/best", "--sub-langs", "all", "--write-srt", "--no-playlist"]
 SERVICE = "ytm-bar.service"
 # Requests carry at most this much JSON; more is refused unread.
 MAX_BODY = 1 << 20
@@ -660,6 +673,8 @@ class Mpv:
             f"--input-ipc-server={MPV_SOCKET}", "--ytdl-format=bestaudio/best",
             "--prefetch-playlist=yes", f"--volume={volume}", f"--volume-max={BOOST_MAX}",
             f"--audio-client-name={AUDIO_CLIENT}",
+            # yt-dlp through bin/ytm-ytdl, which has the next songs ready.
+            f"--script-opts=ytdl_hook-ytdl_path={YTM_YTDL}",
         ], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         deadline = time.monotonic() + 10
         while True:
@@ -761,6 +776,7 @@ class Player:
         self._quiet_since = None
         self._sound_lock = threading.Lock()
         self._sound_event = threading.Event()  # an app's audio stream changed
+        self._preload_event = threading.Event()  # the song changed: look ahead again
         # Sleep timer: {"mode": "min", "left": seconds, "minutes": n} counts down
         # while playing; {"mode": "end"} pauses when the current song ends.
         self.sleep = None
@@ -871,6 +887,7 @@ class Player:
         event = message.get("event")
         try:
             if event == "property-change" and message.get("name") == "playlist-pos":
+                self._preload_event.set()
                 self.song_changed(message.get("data"))
             elif event == "file-loaded" and self.mpv:
                 self.song_changed(self.mpv.get("playlist-pos", -1))
@@ -891,6 +908,36 @@ class Player:
 
     def current_index(self, playlist):
         return next((i for i, item in enumerate(playlist) if item.get("current")), -1)
+
+    def preload(self):
+        """Look up the next PRELOAD_AHEAD songs in the queue ahead of time, one
+        at a time, and keep yt-dlp's answers for bin/ytm-ytdl: clicking one, or
+        Next, then starts it at once instead of after 8 seconds or so."""
+        while True:
+            self._preload_event.wait(PRELOAD_EVERY)
+            self._preload_event.clear()
+            try:
+                if self.preload_one():
+                    self._preload_event.set()  # more to do: straight on
+            except Exception:
+                traceback.print_exc()
+
+    def preload_one(self):
+        """Look up the first upcoming song without a fresh answer; True if one was."""
+        playlist, mpv = self.playlist()
+        at = self.current_index(playlist)
+        if mpv is None or at < 0:
+            return False
+        ids = [video_id_of(item.get("filename")) for item in playlist[at:at + 1 + PRELOAD_AHEAD]]
+        now = time.time()
+        # Kept: these, the song playing, and the one before it (for Previous).
+        before = video_id_of(playlist[at - 1].get("filename")) if at > 0 else None
+        forget_ytdl_answers(set(filter(None, ids + [before])), now)
+        for video_id in ids[1:]:
+            if video_id and not ytdl_answer_fresh(video_id, now):
+                save_ytdl_answer(video_id)
+                return True
+        return False
 
     def song_changed(self, position):
         try:
@@ -1953,6 +2000,7 @@ def serve():
                 traceback.print_exc()
     threading.Thread(target=ticker, daemon=True).start()
     threading.Thread(target=player.watch_sound, daemon=True).start()
+    threading.Thread(target=player.preload, daemon=True).start()
     # Stopping the service (SIGTERM) also stops mpv.
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     try:
@@ -1986,6 +2034,47 @@ def make_token():
     token = secrets.token_hex(32)
     write_private(TOKEN_FILE, token)
     return token
+
+
+def ytdl_answer_path(video_id):
+    return YTDL_CACHE / f"{video_id}.json"
+
+
+def ytdl_answer_fresh(video_id, now):
+    try:
+        return now - ytdl_answer_path(video_id).stat().st_mtime < YTDL_FRESH - YTDL_RENEW
+    except OSError:
+        return False
+
+
+def save_ytdl_answer(video_id):
+    """yt-dlp's answer for a song, as mpv would ask for it, saved for bin/ytm-ytdl."""
+    if not re.fullmatch(r"[\w-]{11}", video_id or ""):
+        return
+    try:
+        out = subprocess.run(["yt-dlp", *YTDL_ARGS, "--extractor-args", "youtube:skip=hls",
+                              "--", WATCH_URL + video_id],
+                             capture_output=True, text=True, timeout=60,
+                             preexec_fn=lambda: os.nice(10))  # behind what's playing
+        info = json.loads(out.stdout) if out.returncode == 0 else None
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return
+    if isinstance(info, dict) and (info.get("url") or info.get("requested_formats")):
+        write_private(ytdl_answer_path(video_id), out.stdout)
+
+
+def forget_ytdl_answers(keep, now):
+    """Delete saved answers that are stale, or for songs no longer coming up."""
+    try:
+        paths = list(YTDL_CACHE.glob("*.json"))
+    except OSError:
+        return
+    for path in paths:
+        try:
+            if path.stem not in keep or now - path.stat().st_mtime > YTDL_FRESH:
+                path.unlink()
+        except OSError:
+            pass
 
 
 def write_private(path, text):
