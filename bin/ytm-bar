@@ -1042,6 +1042,8 @@ class Player:
         if sections is None or cached_auth != stamp or time.monotonic() - cached_at > HOME_TTL:
             sections = []
             for shelf in self.call("get_home", limit=6):
+                if not shelf:  # an empty shelf, like the empty items inside them
+                    continue
                 self.remember(shelf.get("contents"))
                 rows = entries_of(shelf.get("contents"), 6)
                 if rows:
