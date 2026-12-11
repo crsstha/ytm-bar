@@ -101,6 +101,33 @@ assert bar.entries_of([None, song]) == bar.entries_of([song])
 assert bar.search_sections([None, artist, song]) == bar.search_sections([artist, song])
 
 
+# bin/ytm-ytdl: mpv's yt-dlp, handing over a saved answer when the service has one.
+ytdl_spec = spec_from_loader("ytm_ytdl", SourceFileLoader("ytm_ytdl", str(bar.YTM_YTDL)))
+ytdl = module_from_spec(ytdl_spec)
+ytdl_spec.loader.exec_module(ytdl)
+assert ytdl.FRESH == bar.YTDL_FRESH and ytdl.CACHE == bar.YTDL_CACHE
+mpv_args = [*bar.YTDL_ARGS, "--", bar.WATCH_URL + "nujn6wbr-e8"]
+assert ytdl.video_id(mpv_args) == "nujn6wbr-e8"
+assert ytdl.video_id(["--version"]) is None and ytdl.video_id(["--", "https://example.com/a.mp3"]) is None
+assert ytdl.yt_dlp_args(mpv_args) == [*bar.YTDL_ARGS, *ytdl.SKIP_HLS, "--", bar.WATCH_URL + "nujn6wbr-e8"]
+assert ytdl.yt_dlp_args(["--version"]) == ["--version"]
+with tempfile.TemporaryDirectory() as tmp:
+    ytdl.CACHE = bar.YTDL_CACHE = Path(tmp, "ytdl")
+    assert ytdl.saved_answer(mpv_args) is None and not bar.ytdl_answer_fresh("nujn6wbr-e8", time.time())
+    bar.write_private(bar.ytdl_answer_path("nujn6wbr-e8"), '{"url": "x"}')
+    assert ytdl.saved_answer(mpv_args) == b'{"url": "x"}'
+    assert bar.ytdl_answer_fresh("nujn6wbr-e8", time.time())
+    later = time.time() + bar.YTDL_FRESH + 1
+    assert ytdl.saved_answer(mpv_args, now=later) is None  # stale: yt-dlp asks again
+    assert not bar.ytdl_answer_fresh("nujn6wbr-e8", time.time() + bar.YTDL_FRESH - bar.YTDL_RENEW)
+    bar.write_private(bar.ytdl_answer_path("gone-gone-1"), "{}")
+    bar.forget_ytdl_answers({"nujn6wbr-e8"}, time.time())  # not coming up: deleted
+    assert sorted(p.stem for p in bar.YTDL_CACHE.iterdir()) == ["nujn6wbr-e8"]
+    bar.forget_ytdl_answers({"nujn6wbr-e8"}, later)  # stale: deleted
+    assert list(bar.YTDL_CACHE.iterdir()) == []
+    bar.save_ytdl_answer("../../etc/x")  # never a path outside the folder
+    assert list(bar.YTDL_CACHE.iterdir()) == []
+
 # write_private: a new file and folder only this user can open, whatever the umask.
 with tempfile.TemporaryDirectory() as tmp:
     old = os.umask(0o022)
