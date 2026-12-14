@@ -44,9 +44,12 @@ Panel {
   property var lyrics: null  // { videoId, synced, lines: [{ time?, text }], source }
   property bool lyricsLoading: false
   property string lyricsError: ""
-  // Fetched as soon as the popup opens on a song, so the box is ready when shown.
-  readonly property string lyricsFor: song && (lyricsShown || opened) ? song.videoId : ""
+  // Fetched only while the lyrics are shown, so playing songs sends nothing anywhere.
+  readonly property string lyricsFor: song && lyricsShown ? song.videoId : ""
   onLyricsForChanged: loadLyrics()
+  // Settings → Lyrics from LRCLIB (off by default): look the song up again when it changes.
+  readonly property bool lyricsFromLrclib: player.lrclib === true
+  onLyricsFromLrclibChanged: { root.lyrics = null; loadLyrics() }
   // Memory in use and the audio playing (ytm-bar stats), refreshed while Settings is open.
   property var stats: null
   // Your playlists, for "Add to playlist" (Playing) and "New playlist" (Saved).
@@ -703,8 +706,10 @@ Panel {
     root.lyrics = null
     root.lyricsError = ""
     root.lyricsLoading = true
+    var lrclib = root.lyricsFromLrclib
     root.call("lyrics", [videoId], function(result) {
-      if (root.lyricsFor !== videoId) return  // the song changed meanwhile
+      // The song or the LRCLIB setting changed meanwhile.
+      if (root.lyricsFor !== videoId || root.lyricsFromLrclib !== lrclib) return
       root.lyricsLoading = false
       if (result.ok) root.lyrics = result
       else root.lyricsError = result.error || "Couldn't load the lyrics"

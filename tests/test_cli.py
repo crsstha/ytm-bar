@@ -54,6 +54,30 @@ assert bar.eq_filter("bass") == ("lavfi=[volume=-5dB,equalizer=f=60:t=o:w=1.5:g=
                                  "equalizer=f=230:t=o:w=1.5:g=4,equalizer=f=910:t=o:w=1.5:g=1]")
 assert bar.eq_filter("night").startswith("lavfi=[volume=-2dB,")
 
+# LRCLIB: an answer past the size cap is dropped, not read whole.
+class FakeResponse:
+    def __init__(self, body):
+        self.body, self.asked = body, None
+    def __enter__(self):
+        return self
+    def __exit__(self, *exc):
+        return False
+    def read(self, size=-1):
+        self.asked = size
+        return self.body if size < 0 else self.body[:size]
+synced = [{"syncedLyrics": "[00:01.00]Hi", "duration": 129}]
+real_urlopen = bar.urllib.request.urlopen
+try:
+    small = FakeResponse(json.dumps(synced).encode())
+    bar.urllib.request.urlopen = lambda *a, **k: small
+    assert bar.lrclib_search({"track_name": "x"}) == synced
+    assert small.asked == bar.LRCLIB_MAX_BYTES + 1  # never an unbounded read
+    big = FakeResponse(b"[" + b" " * bar.LRCLIB_MAX_BYTES + b"]")
+    bar.urllib.request.urlopen = lambda *a, **k: big
+    assert bar.lrclib_search({"track_name": "x"}) == []
+finally:
+    bar.urllib.request.urlopen = real_urlopen
+
 # Login headers: Chromium's name/value lines and the raw "name: value" form.
 chromium = ":authority\nmusic.youtube.com\n:method\nPOST\naccept\n*/*\ncookie\nSID=a; b=c\nx-goog-authuser\n0\n"
 raw = ":authority: music.youtube.com\naccept: */*\ncookie: SID=a; b=c\nx-goog-authuser: 0"
@@ -262,7 +286,13 @@ with tempfile.TemporaryDirectory() as home:
         assert cli("library")[1]["code"] == "unauthorized"
         assert cli("repeat") == (0, {"ok": True}) and cli("state")[1]["repeat"] == "ALL"
         assert cli("volume", "250") == (0, {"ok": True}) and cli("state")[1]["volume"] == 100
-        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text()) == {"volume": 100, "eq": "flat", "boost": False, "autoPause": True, "view": "large", "recent": []}
+        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text()) == {"volume": 100, "eq": "flat", "boost": False, "autoPause": True, "lrclib": False, "view": "large", "recent": []}
+
+        # LRCLIB (a third party) is off until turned on; the choice is kept.
+        assert cli("state")[1]["lrclib"] is False
+        assert cli("lrclib") == (0, {"ok": True, "lrclib": True}) and cli("state")[1]["lrclib"] is True
+        assert json.loads(Path(home, "state/ytm-bar/state.json").read_text())["lrclib"] is True
+        assert cli("lrclib")[1]["lrclib"] is False
 
         # Recent searches: newest first, no repeats (ignoring case), kept in state.json.
         assert cli("recentadd", "daft", "punk")[1]["recent"] == ["daft punk"]

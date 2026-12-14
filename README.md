@@ -99,8 +99,10 @@ Music.
   The lyrics button (next to the song's title) fills the card with the lyrics
   over the cover's colours, lit line by line with the song and clickable to
   jump there (`omarchy-shell crsstha.ytmusic lyrics` opens them): timed lyrics from
-  YouTube Music or, when it has none, from [LRCLIB](https://lrclib.net) (only
-  the title and artist are sent).
+  YouTube Music or, if you turn on **Settings → Lyrics from LRCLIB** (off by
+  default), from [LRCLIB](https://lrclib.net) when YouTube has none; that sends
+  the song's title and artist to lrclib.net. Lyrics are only looked up while
+  they're shown.
 - **Search** — recent searches and mood and genre tiles before you type, then
   results by type. **Saved · For you** — your library and YouTube's picks.
   Click a song to play it; albums, artists, playlists and moods open as a page.

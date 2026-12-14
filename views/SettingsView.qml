@@ -17,6 +17,7 @@ Column {
   Equalizer { app: view.app }
   VolumeBoost { app: view.app }
   AutoPause { app: view.app }
+  LyricsSource { app: view.app }
   TerminalInterface { app: view.app }
   Playback { app: view.app }
   MemoryUsage { app: view.app }
