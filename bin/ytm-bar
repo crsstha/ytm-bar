@@ -268,10 +268,20 @@ LRC_TIME = re.compile(r"\[(\d+):(\d+(?:\.\d+)?)\]")
 LRCLIB_MAX_BYTES = 2 * 1024 * 1024  # a search answer bigger than this is dropped
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: urllib reads a redirect's whole body, uncapped, before following it."""
+
+    def redirect_request(self, *args):
+        return None
+
+
+LRCLIB_OPENER = urllib.request.build_opener(NoRedirect)
+
+
 def lrclib_search(params):
     request = urllib.request.Request(f"{LRCLIB}?{urllib.parse.urlencode(params)}", headers={"User-Agent": "ytm-bar"})
     try:
-        with urllib.request.urlopen(request, timeout=6) as resp:
+        with LRCLIB_OPENER.open(request, timeout=6) as resp:
             body = resp.read(LRCLIB_MAX_BYTES + 1)
         if len(body) > LRCLIB_MAX_BYTES:
             return []
